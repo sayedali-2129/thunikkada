@@ -15,17 +15,23 @@ const NAV: { section: string; items: NavItem[] }[] = [
     items: [
       { to: '/products', label: 'Products', icon: '▤' },
       { to: '/categories', label: 'Categories', icon: '▦' },
+      { to: '/reviews', label: 'Reviews', icon: '★' },
     ],
   },
   {
     section: 'Sales',
-    items: [{ to: '/orders', label: 'Orders', icon: '◎' }],
+    items: [
+      { to: '/orders', label: 'Orders', icon: '◎' },
+      { to: '/reports', label: 'Reports', icon: '▧' },
+      { to: '/users', label: 'Users', icon: '☺' },
+    ],
   },
   {
     section: 'Marketing',
     items: [
       { to: '/banners', label: 'Banners', icon: '▣' },
       { to: '/coupons', label: 'Coupons', icon: '◉' },
+      { to: '/shorts', label: 'Shorts', icon: '▶' },
     ],
   },
   {
@@ -45,11 +51,22 @@ export function Sidebar({ open, onClose }: SidebarProps) {
   return (
     <aside className={`sidebar${open ? ' sidebar--open' : ''}`}>
       <div className="sidebar__header">
-        <div className="sidebar__logo">T</div>
-        <div className="sidebar__brand">
-          <span className="sidebar__brand-name">Thunikada</span>
-          <span className="sidebar__brand-label">Admin</span>
-        </div>
+        <img
+          src="/logo.png"
+          alt="Thunikada"
+          className="sidebar__logo"
+        />
+        <span className="sidebar__brand-label">Admin</span>
+        {onClose && (
+          <button
+            type="button"
+            className="sidebar__close-btn"
+            onClick={onClose}
+            aria-label="Close menu"
+          >
+            ✕
+          </button>
+        )}
       </div>
 
       <nav className="sidebar__nav">

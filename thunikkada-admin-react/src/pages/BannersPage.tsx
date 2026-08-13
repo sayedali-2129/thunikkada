@@ -1,11 +1,12 @@
-import { useState, type FormEvent, type DragEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import {
   useCollection,
   createDoc,
   updateDocument,
   deleteDocument,
-  uploadImage,
 } from '../hooks/useFirestore';
+import { ImageUploader } from '../components/ImageUploader';
+import { bannerPreset } from '../lib/imagePresets';
 import type { Banner, BannerPosition } from '../types';
 
 const PRESET_BG = [
@@ -29,8 +30,6 @@ export function BannersPage() {
   const [bgColor, setBgColor] = useState('#1a1a2e');
   const [textColor, setTextColor] = useState('#ffffff');
   const [saving, setSaving] = useState(false);
-  const [uploadPct, setUploadPct] = useState(0);
-  const [dragging, setDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const reset = () => {
@@ -42,27 +41,6 @@ export function BannersPage() {
     setBgColor('#1a1a2e');
     setTextColor('#ffffff');
     setError(null);
-  };
-
-  const handleFile = async (files: FileList | null) => {
-    const file = files?.[0];
-    if (!file || !file.type.startsWith('image/')) return;
-    setError(null);
-    try {
-      const url = await uploadImage(file, `banners/${Date.now()}-${file.name}`, setUploadPct);
-      setImage(url);
-    } catch (err) {
-      console.error(err);
-      setError('Image upload failed. Check Firebase Storage rules.');
-    } finally {
-      setUploadPct(0);
-    }
-  };
-
-  const onDrop = (e: DragEvent) => {
-    e.preventDefault();
-    setDragging(false);
-    void handleFile(e.dataTransfer.files);
   };
 
   const onCreate = async (e: FormEvent) => {
@@ -253,63 +231,20 @@ export function BannersPage() {
 
             <div className="form-field">
               <label className="form-field__label">Image</label>
-              <p className="form-field__hint" style={{ marginBottom: 8 }}>
-                {position === 'hero' &&
-                  'Recommended: 1600 × 900 px (16:9) or 1200 × 1500 px (portrait). JPG/WebP, under 500 KB.'}
-                {position === 'promo' &&
-                  'Recommended: 1200 × 600 px (2:1). JPG/WebP, under 400 KB.'}
-                {position === 'announcement' &&
-                  'Optional for announcement (text is used in the top bar). If uploading: 1600 × 200 px.'}
-              </p>
-              <div
-                className={`image-uploader${dragging ? ' image-uploader--dragging' : ''}`}
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setDragging(true);
-                }}
-                onDragLeave={() => setDragging(false)}
-                onDrop={onDrop}
-                onClick={() => document.getElementById('banner-image-input')?.click()}
-              >
-                <p className="image-uploader__icon">⬆</p>
-                <p className="image-uploader__text">Drag & drop or click to upload</p>
-                <p className="image-uploader__hint">
-                  {position === 'hero'
-                    ? 'Ideal 1600×900 (landscape) or 1200×1500 (portrait)'
+              <ImageUploader
+                key={position}
+                preset={bannerPreset(position)}
+                folder="banners"
+                images={image ? [image] : []}
+                thumbAspect={
+                  position === 'hero'
+                    ? '16 / 9'
                     : position === 'promo'
-                      ? 'Ideal 1200×600'
-                      : 'Ideal 1600×200 (optional)'}
-                </p>
-                <input
-                  id="banner-image-input"
-                  type="file"
-                  accept="image/*"
-                  hidden
-                  onChange={(e) => void handleFile(e.target.files)}
-                />
-              </div>
-              {uploadPct > 0 && (
-                <div className="image-uploader__progress">
-                  <div className="image-uploader__progress-bar" style={{ width: `${uploadPct}%` }} />
-                </div>
-              )}
-              {image && (
-                <div className="image-uploader__preview" style={{ gridTemplateColumns: '120px' }}>
-                  <div className="image-uploader__thumb">
-                    <img src={image} alt="" />
-                    <button
-                      type="button"
-                      className="image-uploader__thumb-remove"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setImage('');
-                      }}
-                    >
-                      ×
-                    </button>
-                  </div>
-                </div>
-              )}
+                      ? '2 / 1'
+                      : '8 / 1'
+                }
+                onChange={(urls) => setImage(urls[0] || '')}
+              />
             </div>
             <button type="submit" className="btn btn--primary" disabled={saving}>
               {saving ? 'Saving…' : 'Create'}

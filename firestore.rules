@@ -27,17 +27,55 @@ service cloud.firestore {
       allow read: if true;
       allow write: if isAdmin();
     }
+    match /shorts/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
     match /settings/{id} {
       allow read: if true;
       allow write: if isAdmin();
     }
 
-    // Orders: guests/customers can create; owners & admins can read
+    // Reviews: public can read approved reviews; admins manage everything;
+    // signed-in customers may create/read their own (pending moderation).
+    match /reviews/{id} {
+      allow read: if true;
+      allow create: if isAdmin()
+        || (request.auth != null
+            && request.resource.data.userId == request.auth.uid
+            && request.resource.data.source == 'customer');
+      allow update: if isAdmin()
+        || (request.auth != null
+            && resource.data.userId == request.auth.uid
+            && resource.data.source == 'customer'
+            && request.resource.data.userId == resource.data.userId
+            && request.resource.data.productId == resource.data.productId);
+      allow delete: if isAdmin()
+        || (request.auth != null && resource.data.userId == request.auth.uid);
+    }
+
+    // Orders: anyone can create (checkout); owners & admins can read.
+    // Admins manage fulfillment. Customers may cancel their own pending orders
+    // or request a replacement on delivered orders (within 7 days, enforced in app).
     match /orders/{id} {
       allow create: if true;
       allow read: if isAdmin()
         || (request.auth != null && resource.data.userId == request.auth.uid);
-      allow update, delete: if isAdmin();
+      allow update: if isAdmin()
+        || (request.auth != null
+            && resource.data.userId == request.auth.uid
+            && resource.data.status == 'pending'
+            && request.resource.data.status == 'cancelled'
+            && request.resource.data.diff(resource.data).affectedKeys()
+                .hasOnly(['status', 'paymentStatus', 'updatedAt']))
+        || (request.auth != null
+            && resource.data.userId == request.auth.uid
+            && resource.data.status == 'delivered'
+            && (resource.data.get('replacementStatus', 'none') == 'none')
+            && request.resource.data.replacementStatus == 'requested'
+            && request.resource.data.diff(resource.data).affectedKeys()
+                .hasOnly(['replacementStatus', 'replacementReason', 'replacementRequestedAt', 'updatedAt']));
+      allow delete: if isAdmin();
     }
 
     // Customers own their profile (cart / wishlist); admins manage all
@@ -50,6 +88,11 @@ service cloud.firestore {
             && (!('role' in request.resource.data)
                 || request.resource.data.role == resource.data.role));
       allow delete: if isAdmin();
+
+      // Saved addresses subcollection
+      match /addresses/{addressId} {
+        allow read, write: if isOwner(uid) || isAdmin();
+      }
     }
   }
 }

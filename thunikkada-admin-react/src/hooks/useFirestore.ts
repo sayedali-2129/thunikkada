@@ -8,7 +8,11 @@ import {
   setDoc,
   updateDoc,
   deleteDoc,
+  query,
+  limit,
+  startAfter,
   type DocumentData,
+  type QueryDocumentSnapshot,
 } from 'firebase/firestore';
 import {
   ref,
@@ -45,6 +49,66 @@ export function useCollection<T extends { id: string }>(collectionName: string) 
   }, [refresh]);
 
   return { data, loading, error, refresh };
+}
+
+export function usePaginatedCollection<T extends { id: string }>(
+  collectionName: string,
+  pageSize = 10,
+) {
+  const [data, setData] = useState<T[]>([]);
+  const [lastDoc, setLastDoc] = useState<QueryDocumentSnapshot<DocumentData> | null>(null);
+  const [hasMore, setHasMore] = useState(true);
+  const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadInitial = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const q = query(
+        collection(db, collectionName),
+        limit(pageSize),
+      );
+      const snap = await getDocs(q);
+      const items = snap.docs.map((d) => toPlain<T>(d.data(), d.id));
+      setData(items);
+      setLastDoc(snap.docs[snap.docs.length - 1] || null);
+      setHasMore(snap.docs.length === pageSize);
+    } catch (err) {
+      console.error(`Failed to load paginated ${collectionName}:`, err);
+      setError(`Failed to load ${collectionName}`);
+    } finally {
+      setLoading(false);
+    }
+  }, [collectionName, pageSize]);
+
+  const loadMore = useCallback(async () => {
+    if (!lastDoc || !hasMore || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const q = query(
+        collection(db, collectionName),
+        startAfter(lastDoc),
+        limit(pageSize),
+      );
+      const snap = await getDocs(q);
+      const newItems = snap.docs.map((d) => toPlain<T>(d.data(), d.id));
+      setData((prev) => [...prev, ...newItems]);
+      setLastDoc(snap.docs[snap.docs.length - 1] || null);
+      setHasMore(snap.docs.length === pageSize);
+    } catch (err) {
+      console.error(`Failed to load more ${collectionName}:`, err);
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [collectionName, pageSize, lastDoc, hasMore, loadingMore]);
+
+  useEffect(() => {
+    void loadInitial();
+  }, [loadInitial]);
+
+  return { data, loading, loadingMore, hasMore, error, loadMore, refresh: loadInitial };
 }
 
 export function useDocument<T extends { id: string }>(

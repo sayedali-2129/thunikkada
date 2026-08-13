@@ -19,20 +19,22 @@ export function DashboardPage() {
   const { data: orders, loading: ordersLoading } = useCollection<Order>('orders');
   const { data: products, loading: productsLoading } = useCollection<Product>('products');
 
+  const activeOrders = useMemo(() => orders.filter((o) => !o.isDeleted), [orders]);
+
   const stats = useMemo(() => {
-    const revenue = orders.reduce((sum, o) => sum + orderTotal(o), 0);
-    const avg = orders.length > 0 ? revenue / orders.length : 0;
+    const revenue = activeOrders.reduce((sum, o) => sum + orderTotal(o), 0);
+    const avg = activeOrders.length > 0 ? revenue / activeOrders.length : 0;
     const lowStock = products.filter((p) => p.stock > 0 && p.stock <= 5);
-    const pending = orders.filter((o) => o.status === 'pending').length;
-    return { revenue, avg, lowStock, pending, orderCount: orders.length };
-  }, [orders, products]);
+    const pending = activeOrders.filter((o) => o.status === 'pending').length;
+    return { revenue, avg, lowStock, pending, orderCount: activeOrders.length };
+  }, [activeOrders, products]);
 
   const recentOrders = useMemo(
     () =>
-      [...orders]
+      [...activeOrders]
         .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
         .slice(0, 8),
-    [orders],
+    [activeOrders],
   );
 
   const trending = useMemo(

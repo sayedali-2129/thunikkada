@@ -28,7 +28,11 @@ export function LoginPage() {
   return (
     <div className="login-page">
       <div className="login-card">
-        <div className="login-card__logo">T</div>
+        <img
+          src="/logo.png"
+          alt="Thunikada"
+          className="login-card__logo"
+        />
         <h1 className="login-card__title">Thunikada Admin</h1>
         <p className="login-card__subtitle">
           Sign in with your email and password to manage the store.

@@ -1,11 +1,11 @@
-import { useState, type FormEvent, type DragEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import {
   useCollection,
   createDoc,
   updateDocument,
   deleteDocument,
-  uploadImage,
 } from '../hooks/useFirestore';
+import { ImageUploader } from '../components/ImageUploader';
 import type { Category } from '../types';
 
 function slugify(text: string) {
@@ -21,6 +21,7 @@ const emptyForm = {
   name: '',
   tagline: '',
   image: '',
+  bannerImage: '',
 };
 
 export function CategoriesPage() {
@@ -28,15 +29,12 @@ export function CategoriesPage() {
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [uploadPct, setUploadPct] = useState(0);
-  const [dragging, setDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const resetForm = () => {
     setForm(emptyForm);
     setEditingId(null);
     setError(null);
-    setUploadPct(0);
   };
 
   const startEdit = (c: Category) => {
@@ -45,30 +43,9 @@ export function CategoriesPage() {
       name: c.name,
       tagline: c.tagline || '',
       image: c.image || '',
+      bannerImage: c.bannerImage || '',
     });
     setError(null);
-  };
-
-  const handleFile = async (files: FileList | null) => {
-    const file = files?.[0];
-    if (!file || !file.type.startsWith('image/')) return;
-    setError(null);
-    try {
-      const path = `categories/${Date.now()}-${file.name}`;
-      const url = await uploadImage(file, path, setUploadPct);
-      setForm((f) => ({ ...f, image: url }));
-    } catch (err) {
-      console.error(err);
-      setError('Image upload failed. Check Firebase Storage rules.');
-    } finally {
-      setUploadPct(0);
-    }
-  };
-
-  const onDrop = (e: DragEvent) => {
-    e.preventDefault();
-    setDragging(false);
-    void handleFile(e.dataTransfer.files);
   };
 
   const onSubmit = async (e: FormEvent) => {
@@ -82,6 +59,7 @@ export function CategoriesPage() {
         slug: slugify(form.name),
         tagline: form.tagline.trim(),
         image: form.image,
+        bannerImage: form.bannerImage,
       };
 
       if (editingId) {
@@ -165,53 +143,33 @@ export function CategoriesPage() {
             </div>
 
             <div className="form-field">
-              <label className="form-field__label">Image</label>
-              <div
-                className={`image-uploader${dragging ? ' image-uploader--dragging' : ''}`}
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setDragging(true);
-                }}
-                onDragLeave={() => setDragging(false)}
-                onDrop={onDrop}
-                onClick={() => document.getElementById('category-image-input')?.click()}
-              >
-                <p className="image-uploader__icon">⬆</p>
-                <p className="image-uploader__text">Drag & drop an image, or click to browse</p>
-                <p className="image-uploader__hint">PNG, JPG up to 5MB</p>
-                <input
-                  id="category-image-input"
-                  type="file"
-                  accept="image/*"
-                  hidden
-                  onChange={(e) => void handleFile(e.target.files)}
-                />
-              </div>
-              {uploadPct > 0 && (
-                <div className="image-uploader__progress">
-                  <div
-                    className="image-uploader__progress-bar"
-                    style={{ width: `${uploadPct}%` }}
-                  />
-                </div>
-              )}
-              {form.image && (
-                <div className="image-uploader__preview" style={{ gridTemplateColumns: '120px' }}>
-                  <div className="image-uploader__thumb">
-                    <img src={form.image} alt="" />
-                    <button
-                      type="button"
-                      className="image-uploader__thumb-remove"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setForm((f) => ({ ...f, image: '' }));
-                      }}
-                    >
-                      ×
-                    </button>
-                  </div>
-                </div>
-              )}
+              <label className="form-field__label">Card image</label>
+              <p className="form-field__hint" style={{ marginBottom: 8 }}>
+                Used on the homepage category strip.
+              </p>
+              <ImageUploader
+                preset="category"
+                folder="categories"
+                images={form.image ? [form.image] : []}
+                thumbAspect="1"
+                onChange={(urls) => setForm((f) => ({ ...f, image: urls[0] || '' }))}
+              />
+            </div>
+
+            <div className="form-field">
+              <label className="form-field__label">Inner page banner</label>
+              <p className="form-field__hint" style={{ marginBottom: 8 }}>
+                Used as the hero on the category detail page.
+              </p>
+              <ImageUploader
+                preset="categoryBanner"
+                folder="categories"
+                images={form.bannerImage ? [form.bannerImage] : []}
+                thumbAspect="16 / 9"
+                onChange={(urls) =>
+                  setForm((f) => ({ ...f, bannerImage: urls[0] || '' }))
+                }
+              />
             </div>
 
             <button type="submit" className="btn btn--primary" disabled={saving}>
